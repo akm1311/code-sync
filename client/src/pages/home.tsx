@@ -122,11 +122,13 @@ export default function Home() {
     const successful = result.successful?.[0];
     if (successful && successful.uploadURL) {
       try {
-        await apiRequest("POST", "/api/files", {
-          fileURL: successful.uploadURL,
-          filename: successful.name,
-          fileSize: successful.size,
-        });
+        if (!successful.alreadySaved) {
+          await apiRequest("POST", "/api/files", {
+            fileURL: successful.uploadURL,
+            filename: successful.name,
+            fileSize: successful.size,
+          });
+        }
         
         // Refresh files list
         queryClient.invalidateQueries({ queryKey: ["/api/files"] });

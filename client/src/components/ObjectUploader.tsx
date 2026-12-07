@@ -12,11 +12,14 @@ import {
 import { Progress } from "@/components/ui/progress";
 import { Upload } from "lucide-react";
 
+const DIRECT_UPLOAD_MAX_BYTES = 4 * 1024 * 1024; // 4MB (fits within Vercel serverless body limit)
+
 export interface UploadedFileResult {
   successful: Array<{
     name: string;
     size: number;
     uploadURL: string;
+    alreadySaved?: boolean;
   }>;
 }
 
@@ -28,8 +31,47 @@ interface ObjectUploaderProps {
   children: ReactNode;
 }
 
+function uploadDirect(
+  file: File,
+  onProgress: (percentage: number) => void,
+): Promise<{ objectPath: string }> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "/api/files/direct");
+    xhr.setRequestHeader("x-filename", encodeURIComponent(file.name));
+    xhr.setRequestHeader("content-type", file.type || "application/octet-stream");
+
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable) {
+        onProgress(Math.round((event.loaded / event.total) * 100));
+      }
+    };
+
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        try {
+          resolve(JSON.parse(xhr.responseText));
+        } catch {
+          reject(new Error("Invalid server response"));
+        }
+      } else {
+        try {
+          const err = JSON.parse(xhr.responseText);
+          reject(new Error(err.message || `Upload failed (${xhr.status})`));
+        } catch {
+          reject(new Error(`Upload failed (${xhr.status})`));
+        }
+      }
+    };
+
+    xhr.onerror = () => reject(new Error("Network error during upload"));
+    xhr.send(file);
+  });
+}
+
 /**
- * File upload button + modal backed by Vercel Blob client uploads.
+ * File upload button + modal backed by Vercel Blob.
+ * Uses direct server upload for files <= 4MB and Vercel Blob client upload for larger files.
  */
 export function ObjectUploader({
   maxFileSize = 50485760,
@@ -57,23 +99,37 @@ export function ObjectUploader({
     setProgress(0);
 
     try {
-      const blob = await upload(file.name, file, {
-        access: "public",
-        handleUploadUrl: "/api/files/upload",
-        onUploadProgress: ({ percentage }) => {
-          setProgress(Math.round(percentage));
-        },
-      });
-
-      onComplete?.({
-        successful: [
-          {
-            name: file.name,
-            size: file.size,
-            uploadURL: blob.url,
+      if (file.size <= DIRECT_UPLOAD_MAX_BYTES) {
+        const saved = await uploadDirect(file, setProgress);
+        onComplete?.({
+          successful: [
+            {
+              name: file.name,
+              size: file.size,
+              uploadURL: saved.objectPath,
+              alreadySaved: true,
+            },
+          ],
+        });
+      } else {
+        const blob = await upload(file.name, file, {
+          access: "public",
+          handleUploadUrl: "/api/files/upload",
+          onUploadProgress: ({ percentage }) => {
+            setProgress(Math.round(percentage));
           },
-        ],
-      });
+        });
+
+        onComplete?.({
+          successful: [
+            {
+              name: file.name,
+              size: file.size,
+              uploadURL: blob.url,
+            },
+          ],
+        });
+      }
       setOpen(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Upload failed. Please try again.");

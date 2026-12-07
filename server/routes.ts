@@ -1,7 +1,7 @@
-import type { Express } from "express";
+import express, { type Express } from "express";
 import { createServer, type Server } from "http";
 import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
-import { del } from "@vercel/blob";
+import { del, put } from "@vercel/blob";
 import { storage } from "./storage.js";
 import { updateSharedCodeSchema, insertSharedFileSchema } from "../shared/schema.js";
 
@@ -84,6 +84,50 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
     }
   });
+
+  // Direct server-side upload for files up to 4MB (avoids client-to-vercel.com CORS/webhook stalls)
+  app.post(
+    "/api/files/direct",
+    express.raw({ type: "*/*", limit: "4.5mb" }),
+    async (req, res) => {
+      try {
+        const rawFilename = req.headers["x-filename"];
+        const filename =
+          typeof rawFilename === "string" && rawFilename.length > 0
+            ? decodeURIComponent(rawFilename)
+            : "uploaded-file";
+        const body = req.body as Buffer;
+
+        if (!Buffer.isBuffer(body) || body.length === 0) {
+          return res.status(400).json({ message: "File body is required" });
+        }
+
+        const blob = await put(filename, body, {
+          access: "public",
+          addRandomSuffix: true,
+          contentType:
+            typeof req.headers["content-type"] === "string"
+              ? req.headers["content-type"]
+              : "application/octet-stream",
+        });
+
+        const validatedData = insertSharedFileSchema.parse({
+          filename,
+          objectPath: blob.url,
+          fileSize: body.length.toString(),
+        });
+
+        const savedFile = await storage.createSharedFile(validatedData);
+        res.json(savedFile);
+      } catch (error) {
+        console.error("Error in direct file upload:", error);
+        res.status(500).json({
+          message:
+            error instanceof Error ? error.message : "Failed to upload file",
+        });
+      }
+    },
+  );
 
   // Save file metadata after upload
   app.post("/api/files", async (req, res) => {

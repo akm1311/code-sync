@@ -1,0 +1,9 @@
+*.py
+*.db
+*.zip
+*.tar.gz
+banking-system
+.replit
+replit.md
+.agents
+.agent

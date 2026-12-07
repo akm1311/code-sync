@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
 import { del } from "@vercel/blob";
 import { storage } from "./storage";
-import { updateSharedCodeSchema, insertSharedFileSchema } from "@shared/schema";
+import { updateSharedCodeSchema, insertSharedFileSchema } from "../shared/schema";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Get shared code

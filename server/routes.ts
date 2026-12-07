@@ -1,7 +1,8 @@
 import express, { type Express } from "express";
 import { createServer, type Server } from "http";
+import { Readable } from "stream";
 import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
-import { del, put } from "@vercel/blob";
+import { del, get, put } from "@vercel/blob";
 import { storage } from "./storage.js";
 import { updateSharedCodeSchema, insertSharedFileSchema } from "../shared/schema.js";
 
@@ -103,7 +104,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
 
         const blob = await put(filename, body, {
-          access: "public",
+          access: "private",
           addRandomSuffix: true,
           contentType:
             typeof req.headers["content-type"] === "string"
@@ -147,6 +148,40 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error saving file metadata:", error);
       res.status(500).json({ message: "Failed to save file" });
+    }
+  });
+
+  // Download shared file (proxies private Vercel Blob)
+  app.get("/api/files/:id/download", async (req, res) => {
+    try {
+      const existingFile = await storage.getSharedFile(req.params.id);
+      if (!existingFile) {
+        return res.status(404).json({ message: "File not found" });
+      }
+
+      const result = await get(existingFile.objectPath, { access: "private" });
+      if (!result || result.statusCode !== 200 || !result.stream) {
+        return res.status(404).json({ message: "Blob not found" });
+      }
+
+      res.setHeader(
+        "Content-Type",
+        result.blob.contentType || "application/octet-stream",
+      );
+      res.setHeader(
+        "Content-Disposition",
+        `attachment; filename="${encodeURIComponent(existingFile.filename)}"`,
+      );
+      if (result.blob.size) {
+        res.setHeader("Content-Length", result.blob.size.toString());
+      }
+
+      Readable.fromWeb(result.stream as any).pipe(res);
+    } catch (error) {
+      console.error("Error downloading file:", error);
+      if (!res.headersSent) {
+        res.status(500).json({ message: "Failed to download file" });
+      }
     }
   });
 

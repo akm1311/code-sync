@@ -175,14 +175,10 @@ export default function Home() {
   };
 
   const handleDownloadFile = (file: SharedFile) => {
-    const downloadUrl = file.objectPath.startsWith("http")
-      ? file.objectPath
-      : `${window.location.origin}${file.objectPath}`;
+    const downloadUrl = `/api/files/${file.id}/download`;
     const link = document.createElement('a');
     link.href = downloadUrl;
     link.download = file.filename;
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);

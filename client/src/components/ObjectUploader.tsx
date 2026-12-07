@@ -113,7 +113,7 @@ export function ObjectUploader({
         });
       } else {
         const blob = await upload(file.name, file, {
-          access: "public",
+          access: "private",
           handleUploadUrl: "/api/files/upload",
           onUploadProgress: ({ percentage }) => {
             setProgress(Math.round(percentage));

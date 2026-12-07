@@ -13,7 +13,7 @@ import {
   type InsertSharedCode,
   type UpdateSharedCode,
   type InsertSharedFile,
-} from "../shared/schema";
+} from "../shared/schema.js";
 
 export interface IStorage {
   getUser(id: string): Promise<User | undefined>;

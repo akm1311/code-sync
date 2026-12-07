@@ -1,5 +1,5 @@
-import { createApp } from "./app";
-import { setupVite, serveStatic, log } from "./vite";
+import { createApp } from "./app.js";
+import { setupVite, serveStatic, log } from "./vite.js";
 
 (async () => {
   const { app, server } = await createApp();

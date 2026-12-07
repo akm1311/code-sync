@@ -2,8 +2,8 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
 import { del } from "@vercel/blob";
-import { storage } from "./storage";
-import { updateSharedCodeSchema, insertSharedFileSchema } from "../shared/schema";
+import { storage } from "./storage.js";
+import { updateSharedCodeSchema, insertSharedFileSchema } from "../shared/schema.js";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Get shared code

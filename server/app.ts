@@ -1,6 +1,6 @@
 import express, { type Request, Response, NextFunction } from "express";
 import type { Server } from "http";
-import { registerRoutes } from "./routes";
+import { registerRoutes } from "./routes.js";
 
 export interface AppInstance {
   app: express.Express;
